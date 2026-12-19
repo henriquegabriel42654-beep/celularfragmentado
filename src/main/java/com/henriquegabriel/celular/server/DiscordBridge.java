@@ -138,10 +138,10 @@ public final class DiscordBridge {
                         + "Content-Type: application/json\r\n\r\n" + json + "\r\n";
                 String head2 = "--" + boundary + "\r\nContent-Disposition: form-data; name=\"files[0]\"; filename=\""
                         + fileName + "\"\r\nContent-Type: application/octet-stream\r\n\r\n";
-                out.write(head1.getBytes(StandardCharsets.UTF_8));
-                out.write(head2.getBytes(StandardCharsets.UTF_8));
-                out.write(file);
-                out.write(("\r\n--" + boundary + "--\r\n").getBytes(StandardCharsets.UTF_8));
+                out.writeBytes(head1.getBytes(StandardCharsets.UTF_8));
+                out.writeBytes(head2.getBytes(StandardCharsets.UTF_8));
+                out.writeBytes(file);
+                out.writeBytes(("\r\n--" + boundary + "--\r\n").getBytes(StandardCharsets.UTF_8));
                 request = b.header("Content-Type", "multipart/form-data; boundary=" + boundary)
                         .POST(HttpRequest.BodyPublishers.ofByteArray(out.toByteArray())).build();
             }
