@@ -30,7 +30,7 @@ final class SocialUi {
                     : Minecraft.getInstance().getConnection().getPlayerInfo(id);
             skin = info != null ? info.getSkin() : DefaultPlayerSkin.get(id);
         } catch (IllegalArgumentException e) {
-            skin = DefaultPlayerSkin.getDefaultSkin();
+            skin = DefaultPlayerSkin.get(new UUID(0L, 0L));
         }
         Ui.rrect(g, x - 1, y - 1, size + 2, size + 2, 3, 0xFF3A4056);
         PlayerFaceRenderer.draw(g, skin, x, y, size);
