@@ -1,5 +1,9 @@
 # Histórico de versões
 
+## 0.4.0
+- Novo: **ponte com o Discord**. O chat geral do Fragram e os posts com foto vão para um canal do Discord, e o que escreverem nesse canal aparece no chat do jogo (como "Nome (Discord)"). Opcional: avisar quando alguém entra ou sai.
+- Configuração no servidor, em `celularfragmentado-common.toml`: `discordToken` (token do bot), `discordCanal` (ID do canal) e `discordAvisarEntrada`. Vazio = desligado. Veja o passo a passo no README.
+
 ## 0.3.0
 - Novo: app **Câmera**. Fecha o celular e liga o visor (grade, cantos e mira); clique para fotografar, Esc para sair. A foto sai sem a interface do jogo, é reduzida e enviada ao servidor.
 - Novo: app **Galeria**. Suas fotos em grade (limite configurável, padrão 40), com ver, **Postar** (com legenda) e **Apagar**.

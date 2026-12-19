@@ -369,7 +369,13 @@ public final class SocialServer {
         if (limited(player)) {
             return;
         }
-        Post post = store.createPost(photoId, player.getStringUUID(), clean(args.getString("caption"), MAX_CAPTION));
+        String caption = clean(args.getString("caption"), MAX_CAPTION);
+        Post post = store.createPost(photoId, player.getStringUUID(), caption);
+        byte[] bytes = store.readPhoto(photoId);
+        if (bytes != null) {
+            DiscordBridge.sendPhoto("**" + player.getGameProfile().getName() + "** postou no Fragram"
+                    + (caption.isEmpty() ? "" : ": " + caption), bytes);
+        }
         sendPost(store, player, post);
         sendFeed(store, player);
     }
@@ -442,6 +448,27 @@ public final class SocialServer {
         ChatMsg msg = store.addChat(player.getStringUUID(), text);
         CompoundTag tag = chatTag(store, msg);
         for (ServerPlayer other : player.server.getPlayerList().getPlayers()) {
+            send(other, "chat_msg", tag.copy());
+        }
+        DiscordBridge.sendText("**" + player.getGameProfile().getName() + "**: " + text);
+    }
+
+    /** Mensagem que chegou do canal do Discord: entra no chat geral como se fosse um jogador. */
+    static void fromDiscord(String discordId, String name, String raw) {
+        SocialStore store = SocialStore.get();
+        if (store == null) {
+            return;
+        }
+        String text = clean(raw, MAX_TEXT);
+        if (text.isEmpty()) {
+            return;
+        }
+        String id = UUID.nameUUIDFromBytes(("discord:" + discordId).getBytes(java.nio.charset.StandardCharsets.UTF_8))
+                .toString();
+        store.learnName(id, clean(name, 24) + " (Discord)");
+        ChatMsg msg = store.addChat(id, text);
+        CompoundTag tag = chatTag(store, msg);
+        for (ServerPlayer other : DiscordBridge.server().getPlayerList().getPlayers()) {
             send(other, "chat_msg", tag.copy());
         }
     }

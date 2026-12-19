@@ -26,6 +26,18 @@ public final class CelularConfig {
             .comment("Máximo de posts guardados no mundo; os mais antigos são apagados.")
             .defineInRange("maxPostsGuardados", 500, 20, 5000);
 
+    public static final ModConfigSpec.ConfigValue<String> DISCORD_TOKEN = BUILDER
+            .comment("Token do bot do Discord. Deixe vazio para desligar a ponte. Só preencha no servidor, nunca no PC dos jogadores.")
+            .define("discordToken", "");
+
+    public static final ModConfigSpec.ConfigValue<String> DISCORD_CANAL = BUILDER
+            .comment("ID do canal do Discord que fica ligado ao chat geral do Fragram.")
+            .define("discordCanal", "");
+
+    public static final ModConfigSpec.BooleanValue DISCORD_AVISAR_ENTRADA = BUILDER
+            .comment("Avisar no Discord quando um jogador entra ou sai do servidor.")
+            .define("discordAvisarEntrada", false);
+
     public static final ModConfigSpec SPEC = BUILDER.build();
 
     private CelularConfig() {
