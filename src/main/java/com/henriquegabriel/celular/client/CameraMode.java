@@ -1,0 +1,192 @@
+package com.henriquegabriel.celular.client;
+
+import java.util.UUID;
+
+import com.henriquegabriel.celular.CelularMod;
+import com.mojang.blaze3d.platform.NativeImage;
+
+import net.minecraft.client.DeltaTracker;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.sounds.SoundEvents;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.InputEvent;
+import net.neoforged.neoforge.client.event.RenderFrameEvent;
+import net.neoforged.neoforge.network.PacketDistributor;
+import com.henriquegabriel.celular.net.SocialAction;
+
+/**
+ * Modo câmera: a tela do celular fecha, o jogador enquadra e clica para fotografar. A foto é a imagem do jogo sem
+ * a interface (escondemos a interface por dois quadros e capturamos), reduzida e enviada ao servidor.
+ */
+public final class CameraMode {
+    private static boolean active;
+    /** 0 = parado; 1 = interface escondida, esperando um quadro; 2 = captura no próximo quadro. */
+    private static int phase;
+    private static boolean previousHideGui;
+    private static int flash;
+    private static long lastShot;
+
+    private CameraMode() {
+    }
+
+    public static boolean isActive() {
+        return active;
+    }
+
+    public static void enter() {
+        Minecraft mc = Minecraft.getInstance();
+        mc.setScreen(null);
+        active = true;
+        phase = 0;
+        ClientSocial.actionBar("Modo câmera: clique para fotografar, Esc para sair");
+    }
+
+    public static void exit() {
+        active = false;
+        if (phase != 0) {
+            Minecraft.getInstance().options.hideGui = previousHideGui;
+            phase = 0;
+        }
+    }
+
+    // ---- Eventos ----------------------------------------------------------------------------------
+
+    public static void onInteraction(InputEvent.InteractionKeyMappingTriggered event) {
+        if (active && (event.isAttack() || event.isUseItem())) {
+            event.setCanceled(true);
+            event.setSwingHand(false);
+            shoot();
+        }
+    }
+
+    public static void onClientTick(ClientTickEvent.Post event) {
+        Minecraft mc = Minecraft.getInstance();
+        if (active && (mc.player == null || mc.screen != null)) {
+            exit();
+        }
+        if (flash > 0) {
+            flash--;
+        }
+    }
+
+    private static void shoot() {
+        if (phase != 0 || System.currentTimeMillis() - lastShot < 700) {
+            return;
+        }
+        lastShot = System.currentTimeMillis();
+        Minecraft mc = Minecraft.getInstance();
+        previousHideGui = mc.options.hideGui;
+        mc.options.hideGui = true;
+        phase = 1;
+    }
+
+    /** Depois de dois quadros sem interface, captura o que está na tela. */
+    public static void onRenderFramePost(RenderFrameEvent.Post event) {
+        if (phase == 0) {
+            return;
+        }
+        if (phase == 1) {
+            phase = 2;
+            return;
+        }
+        Minecraft mc = Minecraft.getInstance();
+        try {
+            NativeImage capture = Screenshot.takeScreenshot(mc.getMainRenderTarget());
+            try {
+                byte[] bytes = PhotoCodec.encode(capture);
+                upload(bytes);
+                flash = 8;
+                mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.6f));
+            } finally {
+                capture.close();
+            }
+        } catch (Exception | LinkageError e) {
+            CelularMod.LOGGER.warn("Não consegui tirar a foto", e);
+            ClientSocial.actionBar("Não consegui tirar a foto.");
+        } finally {
+            mc.options.hideGui = previousHideGui;
+            phase = 0;
+        }
+    }
+
+    // ---- Envio ------------------------------------------------------------------------------------
+
+    private static void upload(byte[] bytes) {
+        String id = UUID.randomUUID().toString();
+        PhotoCache.put(id, bytes);
+        int chunk = com.henriquegabriel.celular.server.SocialServer.CHUNK_SIZE;
+        int n = (bytes.length + chunk - 1) / chunk;
+        for (int i = 0; i < n; i++) {
+            int from = i * chunk;
+            int to = Math.min(bytes.length, from + chunk);
+            byte[] part = new byte[to - from];
+            System.arraycopy(bytes, from, part, 0, part.length);
+            CompoundTag tag = new CompoundTag();
+            tag.putString("id", id);
+            tag.putInt("i", i);
+            tag.putInt("n", n);
+            tag.putByteArray("d", part);
+            PacketDistributor.sendToServer(new SocialAction("photo_chunk", tag));
+        }
+        ClientSocial.actionBar("Enviando foto (" + bytes.length / 1024 + " KB)...");
+    }
+
+    public static void onUploadResult(String id, boolean ok, String message) {
+        ClientSocial.actionBar(message);
+        if (!ok) {
+            PhotoCache.forget(id);
+        }
+    }
+
+    // ---- Visor ------------------------------------------------------------------------------------
+
+    public static void renderOverlay(GuiGraphics g, DeltaTracker delta) {
+        if (!active) {
+            return;
+        }
+        Minecraft mc = Minecraft.getInstance();
+        Font font = mc.font;
+        int w = g.guiWidth();
+        int h = g.guiHeight();
+
+        int line = 0x40FFFFFF;
+        g.fill(w / 3, 0, w / 3 + 1, h, line);
+        g.fill(w * 2 / 3, 0, w * 2 / 3 + 1, h, line);
+        g.fill(0, h / 3, w, h / 3 + 1, line);
+        g.fill(0, h * 2 / 3, w, h * 2 / 3 + 1, line);
+
+        // Cantos do visor.
+        int m = 14;
+        int len = 16;
+        int c = 0xDDFFFFFF;
+        corner(g, m, m, len, 1, 1, c);
+        corner(g, w - m, m, len, -1, 1, c);
+        corner(g, m, h - m, len, 1, -1, c);
+        corner(g, w - m, h - m, len, -1, -1, c);
+        g.fill(w / 2 - 5, h / 2, w / 2 + 6, h / 2 + 1, c);
+        g.fill(w / 2, h / 2 - 5, w / 2 + 1, h / 2 + 6, c);
+
+        Ui.rrect(g, m + 4, m + 4, 44, 12, 6, 0x99000000);
+        g.fill(m + 10, m + 8, m + 14, m + 12, 0xFFEF4444);
+        Ui.text(g, font, "FOTO", m + 18, m + 7, 0.8f, 0xFFFFFFFF);
+
+        String hint = "Clique para fotografar  ·  Esc para sair";
+        float tw = Ui.width(font, hint, 0.9f);
+        Ui.rrect(g, (int) (w / 2f - tw / 2f) - 8, h - 34, (int) tw + 16, 14, 7, 0x99000000);
+        Ui.text(g, font, hint, w / 2f - tw / 2f, h - 30, 0.9f, 0xFFFFFFFF);
+
+        if (flash > 0) {
+            g.fill(0, 0, w, h, Ui.withAlpha(0xFFFFFF, Math.min(255, flash * 32)));
+        }
+    }
+
+    private static void corner(GuiGraphics g, int x, int y, int len, int dx, int dy, int color) {
+        g.fill(Math.min(x, x + dx * len), y, Math.max(x, x + dx * len) + 1, y + 1, color);
+        g.fill(x, Math.min(y, y + dy * len), x + 1, Math.max(y, y + dy * len) + 1, color);
+    }
+}

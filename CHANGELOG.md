@@ -1,5 +1,13 @@
 # Histórico de versões
 
+## 0.3.0
+- Novo: app **Câmera**. Fecha o celular e liga o visor (grade, cantos e mira); clique para fotografar, Esc para sair. A foto sai sem a interface do jogo, é reduzida e enviada ao servidor.
+- Novo: app **Galeria**. Suas fotos em grade (limite configurável, padrão 40), com ver, **Postar** (com legenda) e **Apagar**.
+- Novo: app **Fragram**, a rede social do pack: **Feed** com fotos, curtidas e comentários; **Chat** geral do servidor; **Msgs** (mensagens diretas entre jogadores, com aviso de não lidas); **Eu**/perfis com os posts de cada jogador.
+- Novo: comandos de operador `/celular chat limpar` e `/celular apagar <jogador>`. Operadores também podem apagar qualquer post ou comentário.
+- Novo: arquivo de configuração (`celularfragmentado-common.toml`) com limites de fotos, tamanho e mensagens por minuto.
+- Os dados ficam no mundo (`celularfragmentado/`), então precisa do mod instalado no servidor e nos clientes.
+
 ## 0.1.0
 - Novo: o item **Celular** (aba "Celular Fragmentado" no criativo). Clique com o botão direito para abrir a tela. Receita: 5 barras de ferro, 1 vidraça, 1 quartzo e 1 redstone.
 - Novo: visual moderno, com moldura arredondada, barra de status (hora do jogo, sinal e bateria), papel de parede em degradê e ícones de apps. Esc ou a barra de baixo voltam para a tela inicial.

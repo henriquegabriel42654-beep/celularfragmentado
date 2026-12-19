@@ -7,8 +7,25 @@ import net.minecraft.client.gui.GuiGraphics;
 public interface PhoneApp {
     String title();
 
+    /** Chamado logo depois de criar o app, antes de {@link #open()}. */
+    default void attach(PhoneHost host) {
+    }
+
     /** Chamado quando o app abre. */
     void open();
+
+    /** Chamado quando o app fecha (voltou para a tela inicial). */
+    default void close() {
+    }
+
+    /** Voltar (seta ou Esc). Devolve true se o app tratou; false = sair para a tela inicial. */
+    default boolean back() {
+        return false;
+    }
+
+    /** Enter na caixa de texto. */
+    default void submit() {
+    }
 
     void tick();
 

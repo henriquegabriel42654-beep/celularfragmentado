@@ -6,11 +6,12 @@ import org.lwjgl.glfw.GLFW;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.network.chat.Component;
 
 /** A tela do celular: moldura, barra de status, tela inicial com apps e o app aberto. */
-public class PhoneScreen extends net.minecraft.client.gui.screens.Screen {
+public class PhoneScreen extends net.minecraft.client.gui.screens.Screen implements PhoneHost {
     private static final int BODY_TOP = 0xFF2E3340;
     private static final int BODY_BOTTOM = 0xFF151820;
     private static final int WALL_TOP = 0xFF2B1B52;
@@ -21,14 +22,15 @@ public class PhoneScreen extends net.minecraft.client.gui.screens.Screen {
     }
 
     private final Entry[] entries = {
-            new Entry("Fendas", Glyphs.RIFT, 0xFFC084FC, 0xFF7C3AED, () -> new RiftsApp(this::showToast)),
+            new Entry("Fendas", Glyphs.RIFT, 0xFFC084FC, 0xFF7C3AED, () -> new RiftsApp(this::toast)),
             new Entry("Eras", Glyphs.ERAS, 0xFF6EE7B7, 0xFF059669, ErasApp::new),
-            new Entry("Câmera", Glyphs.CAMERA, 0xFF7DD3FC, 0xFF2563EB, null),
-            new Entry("Galeria", Glyphs.GALLERY, 0xFFFDBA74, 0xFFEA580C, null),
-            new Entry("Rede", Glyphs.CHAT, 0xFFF9A8D4, 0xFFDB2777, null),
+            new Entry("Câmera", Glyphs.CAMERA, 0xFF7DD3FC, 0xFF2563EB, CameraApp::new),
+            new Entry("Galeria", Glyphs.GALLERY, 0xFFFDBA74, 0xFFEA580C, GalleryApp::new),
+            new Entry("Fragram", Glyphs.CHAT, 0xFFF9A8D4, 0xFFDB2777, SocialApp::new),
     };
 
     private PhoneApp app;
+    private EditBox input;
     private String toast = "";
     private int toastTicks;
 
@@ -50,6 +52,41 @@ public class PhoneScreen extends net.minecraft.client.gui.screens.Screen {
         sy = py + 4;
         sw = pw - 8;
         sh = ph - 8;
+        if (input == null) {
+            input = new EditBox(font, 0, 0, 100, 10, Component.empty());
+            input.setBordered(false);
+            input.setMaxLength(200);
+            input.visible = false;
+        }
+    }
+
+    @Override
+    public EditBox input() {
+        return input;
+    }
+
+    private void openApp(PhoneApp next) {
+        app = next;
+        input.setValue("");
+        input.visible = false;
+        input.setFocused(false);
+        app.attach(this);
+        app.open();
+    }
+
+    private void goHome() {
+        if (app != null) {
+            app.close();
+            app = null;
+        }
+        input.visible = false;
+        input.setFocused(false);
+    }
+
+    private void goBack() {
+        if (app != null && !app.back()) {
+            goHome();
+        }
     }
 
     @Override
@@ -57,7 +94,8 @@ public class PhoneScreen extends net.minecraft.client.gui.screens.Screen {
         return false;
     }
 
-    private void showToast(String message) {
+    @Override
+    public void toast(String message) {
         this.toast = message;
         this.toastTicks = 50;
     }
@@ -67,6 +105,7 @@ public class PhoneScreen extends net.minecraft.client.gui.screens.Screen {
         if (toastTicks > 0) {
             toastTicks--;
         }
+        PhotoCache.tick();
         if (app != null) {
             app.tick();
         }
@@ -174,6 +213,11 @@ public class PhoneScreen extends net.minecraft.client.gui.screens.Screen {
             int gx = x + (size - e.glyph().size(pixel)) / 2;
             int gy = y + (size - e.glyph().size(pixel)) / 2;
             e.glyph().draw(g, gx, gy, pixel, enabled ? 0xFFFFFFFF : 0x88FFFFFF);
+            if (e.glyph() == Glyphs.CHAT && ClientSocial.unread > 0) {
+                Ui.rrect(g, x + size - 8, y - 3, 11, 11, 5, 0xFFEF4444);
+                Ui.centered(g, font, String.valueOf(Math.min(ClientSocial.unread, 9)), x + size - 2.5f, y - 0.5f, 0.75f,
+                        0xFFFFFFFF);
+            }
             Ui.centered(g, font, e.name(), x + size / 2f, y + size + 4, 0.75f, enabled ? 0xFFE6E9F2 : 0xFF7A8197);
         }
     }
@@ -220,26 +264,31 @@ public class PhoneScreen extends net.minecraft.client.gui.screens.Screen {
                     if (mouseX >= x && mouseX < x + size && mouseY >= y && mouseY < y + size + 14) {
                         Entry e = entries[i];
                         if (e.factory() == null) {
-                            showToast(e.name() + ": em breve");
+                            toast(e.name() + ": em breve");
                         } else {
-                            app = e.factory().get();
-                            app.open();
+                            openApp(e.factory().get());
                         }
                         return true;
                     }
                 }
             } else {
                 if (mouseX >= sx + 4 && mouseX < sx + 30 && mouseY >= sy + 14 && mouseY < sy + 30) {
-                    app = null;
+                    goBack();
                     return true;
                 }
-                if (app.click(contentX(), contentY(), contentW(), contentH(), mouseX, mouseY)) {
+                if (input.visible) {
+                    boolean hit = input.mouseClicked(mouseX, mouseY, button);
+                    if (hit) {
+                        return true;
+                    }
+                }
+                if (app != null && app.click(contentX(), contentY(), contentW(), contentH(), mouseX, mouseY)) {
                     return true;
                 }
             }
             // Barra de início: volta para a tela inicial.
             if (app != null && mouseY >= sy + sh - 10 && mouseY < sy + sh && Math.abs(mouseX - (sx + sw / 2.0)) < 24) {
-                app = null;
+                goHome();
                 return true;
             }
         }
@@ -255,11 +304,36 @@ public class PhoneScreen extends net.minecraft.client.gui.screens.Screen {
     }
 
     @Override
+    public boolean charTyped(char codePoint, int modifiers) {
+        if (app != null && input.visible && input.isFocused() && input.charTyped(codePoint, modifiers)) {
+            return true;
+        }
+        return super.charTyped(codePoint, modifiers);
+    }
+
+    @Override
+    public void removed() {
+        if (app != null) {
+            app.close();
+        }
+        super.removed();
+    }
+
+    @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
         // Esc volta da app para a tela inicial; na tela inicial fecha o celular.
         if (keyCode == GLFW.GLFW_KEY_ESCAPE && app != null) {
-            app = null;
+            goBack();
             return true;
+        }
+        if (app != null && input.visible && input.isFocused()) {
+            if (keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER) {
+                app.submit();
+                return true;
+            }
+            if (input.keyPressed(keyCode, scanCode, modifiers)) {
+                return true;
+            }
         }
         return super.keyPressed(keyCode, scanCode, modifiers);
     }
