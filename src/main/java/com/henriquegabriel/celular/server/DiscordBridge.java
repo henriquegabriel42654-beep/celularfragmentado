@@ -108,8 +108,9 @@ public final class DiscordBridge {
         if (!running) {
             return;
         }
+        boolean video = image.length > 8 && image[4] == 'f' && image[5] == 't';
         boolean png = image.length > 3 && (image[1] == 'P');
-        post(payload(text), image, png ? "foto.png" : "foto.jpg");
+        post(payload(text), image, video ? "video.mp4" : png ? "foto.png" : "foto.jpg");
     }
 
     private static String payload(String text) {

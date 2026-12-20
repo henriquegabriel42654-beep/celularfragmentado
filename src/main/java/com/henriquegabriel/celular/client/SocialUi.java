@@ -38,6 +38,11 @@ final class SocialUi {
 
     /** Desenha a foto preenchendo o retângulo (corta o excesso). Sem a foto ainda, mostra um espaço cinza. */
     static void photo(GuiGraphics g, Font font, String id, int x, int y, int w, int h) {
+        photo(g, font, id, x, y, w, h, false);
+    }
+
+    /** Igual a photo, mas se for vídeo e {@code play} for true, toca o vídeo em loop. */
+    static void photo(GuiGraphics g, Font font, String id, int x, int y, int w, int h, boolean play) {
         PhotoCache.Photo p = PhotoCache.get(id);
         if (p == null) {
             g.fill(x, y, x + w, y + h, 0xFF242938);
@@ -45,12 +50,28 @@ final class SocialUi {
             Ui.centered(g, font, msg, x + w / 2f, y + h / 2f - 3, 0.7f, MUTED);
             return;
         }
+        net.minecraft.resources.ResourceLocation texture = p.texture();
+        if (p.video() && play) {
+            net.minecraft.resources.ResourceLocation live = VideoPlayers.texture(id);
+            if (live != null) {
+                texture = live;
+            }
+        }
         float scale = Math.max(w / (float) p.width(), h / (float) p.height());
         int srcW = Math.min(p.width(), Math.round(w / scale));
         int srcH = Math.min(p.height(), Math.round(h / scale));
         int u = (p.width() - srcW) / 2;
         int v = (p.height() - srcH) / 2;
-        g.blit(p.texture(), x, y, w, h, u, v, srcW, srcH, p.width(), p.height());
+        g.blit(texture, x, y, w, h, u, v, srcW, srcH, p.width(), p.height());
+        if (p.video() && !play) {
+            int cx = x + w / 2;
+            int cy = y + h / 2;
+            Ui.rrect(g, cx - 9, cy - 9, 18, 18, 9, 0x99000000);
+            for (int k = 0; k < 8; k++) {
+                int half = (8 - k) / 2 + 1;
+                g.fill(cx - 3 + k, cy - half, cx - 2 + k, cy + half, 0xFFFFFFFF);
+            }
+        }
     }
 
     static void button(GuiGraphics g, Font font, int x, int y, int w, int h, String label, int top, int bottom,

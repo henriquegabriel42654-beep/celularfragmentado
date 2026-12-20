@@ -23,12 +23,13 @@ import net.neoforged.neoforge.network.PacketDistributor;
 
 /** Fotos já baixadas, como texturas. Pede ao servidor só as que aparecem na tela, poucas por vez. */
 public final class PhotoCache {
-    public record Photo(ResourceLocation texture, int width, int height) {
+    public record Photo(ResourceLocation texture, int width, int height, boolean video) {
     }
 
     private static final int MAX_TEXTURES = 48;
     private static final int MAX_IN_FLIGHT = 3;
-    private static final int TIMEOUT_TICKS = 200;
+    private static final int TIMEOUT_TICKS = 600;
+    private static final Map<String, byte[]> VIDEOS = new LinkedHashMap<>(8, 0.75f, true);
 
     private static final Map<String, Photo> PHOTOS = new LinkedHashMap<>(16, 0.75f, true);
     private static final Set<String> MISSING = new HashSet<>();
@@ -56,7 +57,13 @@ public final class PhotoCache {
     }
 
     /** Chamado todo tick pela tela do celular: manda os pedidos e descarta os que demoraram demais. */
+    /** Os bytes de um vídeo já baixado, para o {@link VideoPlayers} tocar. */
+    public static byte[] videoBytes(String id) {
+        return VIDEOS.get(id);
+    }
+
     public static void tick() {
+        VideoPlayers.tick();
         Iterator<Map.Entry<String, Integer>> it = IN_FLIGHT.entrySet().iterator();
         while (it.hasNext()) {
             Map.Entry<String, Integer> e = it.next();
@@ -80,7 +87,7 @@ public final class PhotoCache {
         String id = tag.getString("id");
         int index = tag.getInt("i");
         int total = tag.getInt("n");
-        if (total < 1 || total > 64 || index < 0 || index >= total || PHOTOS.containsKey(id)) {
+        if (total < 1 || total > 1000 || index < 0 || index >= total || PHOTOS.containsKey(id)) {
             return;
         }
         byte[][] parts = PARTS.computeIfAbsent(id, k -> new byte[total][]);
@@ -117,7 +124,14 @@ public final class PhotoCache {
             DynamicTexture texture = new DynamicTexture(image);
             texture.setFilter(true, false);
             Minecraft.getInstance().getTextureManager().register(location, texture);
-            PHOTOS.put(id, new Photo(location, image.getWidth(), image.getHeight()));
+            boolean video = PhotoCodec.isVideo(bytes);
+            if (video) {
+                VIDEOS.put(id, bytes);
+                while (VIDEOS.size() > 6) {
+                    VIDEOS.remove(VIDEOS.keySet().iterator().next());
+                }
+            }
+            PHOTOS.put(id, new Photo(location, image.getWidth(), image.getHeight(), video));
             MISSING.remove(id);
             while (PHOTOS.size() > MAX_TEXTURES) {
                 Iterator<Map.Entry<String, Photo>> it = PHOTOS.entrySet().iterator();
@@ -133,6 +147,7 @@ public final class PhotoCache {
 
     /** Esquece uma foto apagada. */
     public static void forget(String id) {
+        VIDEOS.remove(id);
         Photo photo = PHOTOS.remove(id);
         if (photo != null) {
             Minecraft.getInstance().getTextureManager().release(photo.texture());

@@ -113,9 +113,15 @@ neoForge {
 // "optional", meaning it will not be pulled by dependents of this mod.
 configurations {
     runtimeClasspath.extendsFrom localRuntime
+    // Bibliotecas copiadas para dentro do jar do mod (JCodec, para gravar e tocar vídeo MP4).
+    bundled
+    implementation.extendsFrom bundled
 }
 
 dependencies {
+    bundled 'org.jcodec:jcodec:0.2.5'
+    bundled 'org.jcodec:jcodec-javase:0.2.5'
+
     // Example optional mod dependency with JEI
     // The JEI API is declared for compile time use, while the full JEI artifact is used at runtime
     // compileOnly "mezz.jei:jei-${mc_version}-common-api:${jei_version}"
@@ -186,5 +192,13 @@ idea {
     module {
         downloadSources = true
         downloadJavadoc = true
+    }
+}
+
+tasks.named('jar') {
+    from({ configurations.bundled.collect { it.isDirectory() ? it : zipTree(it) } }) {
+        exclude 'META-INF/*.SF', 'META-INF/*.DSA', 'META-INF/*.RSA', 'META-INF/MANIFEST.MF', 'META-INF/INDEX.LIST',
+                'module-info.class', 'META-INF/versions/**'
+        duplicatesStrategy = DuplicatesStrategy.EXCLUDE
     }
 }

@@ -29,7 +29,7 @@ import net.neoforged.neoforge.network.handling.IPayloadContext;
 /** Trata as ações que o celular manda e responde com {@link SocialData}. */
 public final class SocialServer {
     public static final int CHUNK_SIZE = 24000;
-    private static final int MAX_CHUNKS = 40;
+    private static final int MAX_CHUNKS = 1000;
     private static final int MAX_CAPTION = 140;
     private static final int MAX_TEXT = 200;
 
@@ -218,20 +218,26 @@ public final class SocialServer {
             out.write(part, 0, part.length);
         }
         byte[] all = out.toByteArray();
-        if (all.length > CelularConfig.MAX_FOTO_KB.get() * 1024) {
-            result(player, id, false, "A foto é grande demais.");
+        boolean video = looksLikeVideo(all);
+        int limitKb = video ? CelularConfig.MAX_VIDEO_KB.get() : CelularConfig.MAX_FOTO_KB.get();
+        if (all.length > limitKb * 1024) {
+            result(player, id, false, (video ? "O vídeo" : "A foto") + " é grande demais.");
             return;
         }
-        if (!looksLikeImage(all)) {
-            result(player, id, false, "Arquivo de foto inválido.");
+        if (!video && !looksLikeImage(all)) {
+            result(player, id, false, "Arquivo inválido.");
             return;
         }
         if (!store.addPhoto(id, me, all)) {
             result(player, id, false, "Não deu para salvar a foto no servidor.");
             return;
         }
-        result(player, id, true, "Foto salva na galeria.");
+        result(player, id, true, video ? "Vídeo salvo na galeria." : "Foto salva na galeria.");
         sendPhotos(store, player);
+    }
+
+    private static boolean looksLikeVideo(byte[] b) {
+        return b.length > 12 && b[4] == 'f' && b[5] == 't' && b[6] == 'y' && b[7] == 'p';
     }
 
     private static boolean looksLikeImage(byte[] b) {

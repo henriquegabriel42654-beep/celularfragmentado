@@ -39,7 +39,14 @@ public final class PhotoCodec {
         throw new IOException("A foto ficou grande demais para enviar.");
     }
 
+    public static boolean isVideo(byte[] b) {
+        return b.length > 12 && b[4] == 'f' && b[5] == 't' && b[6] == 'y' && b[7] == 'p';
+    }
+
     public static NativeImage decode(byte[] bytes) throws IOException {
+        if (isVideo(bytes)) {
+            return VideoIo.firstFrame(bytes);
+        }
         if (bytes.length > 2 && (bytes[0] & 0xFF) == 0xFF && (bytes[1] & 0xFF) == 0xD8) {
             return JpegIo.decode(bytes);
         }

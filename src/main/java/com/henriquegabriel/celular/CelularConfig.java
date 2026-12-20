@@ -14,6 +14,10 @@ public final class CelularConfig {
             .comment("Tamanho máximo de uma foto, em KB.")
             .defineInRange("tamanhoMaximoFotoKB", 400, 50, 900);
 
+    public static final ModConfigSpec.IntValue MAX_VIDEO_KB = BUILDER
+            .comment("Tamanho máximo de um vídeo, em KB.")
+            .defineInRange("tamanhoMaximoVideoKB", 6000, 500, 20000);
+
     public static final ModConfigSpec.IntValue MENSAGENS_POR_MINUTO = BUILDER
             .comment("Limite de mensagens, comentários e posts por jogador por minuto (contra spam).")
             .defineInRange("mensagensPorMinuto", 30, 1, 600);

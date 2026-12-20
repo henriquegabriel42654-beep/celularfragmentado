@@ -119,7 +119,7 @@ public class GalleryApp implements PhoneApp {
 
     private void renderDetail(GuiGraphics g, Font font, int x, int y, int w, int h, int mouseX, int mouseY) {
         int ph = Math.min(w * 3 / 4, h - 30);
-        SocialUi.photo(g, font, selected, x, y, w, ph);
+        SocialUi.photo(g, font, selected, x, y, w, ph, true);
         int by = y + ph + 6;
         boolean hover = SocialUi.inside(mouseX, mouseY, x, by, w, 16);
         SocialUi.button(g, font, x, by, w, 16, confirmDelete ? "Confirmar exclusão?" : "Apagar", 0xFFF87171,

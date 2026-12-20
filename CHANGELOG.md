@@ -1,5 +1,11 @@
 # Histórico de versões
 
+## 0.5.0
+- Novo: **vídeo**. No modo câmera, **V** começa a gravar e **V** de novo para (máximo 10 segundos, 480 de largura, 10 quadros por segundo). Durante a gravação a interface some; um clique soa ao começar e outro ao parar. O vídeo é codificado em MP4 (H.264) e enviado ao servidor. **Sem som.**
+- Vídeos aparecem na Galeria e no Feed com um botão de play, e tocam em loop dentro do celular ao abrir. Dá para postar vídeo pelo **+ câmera**, e no Discord ele vai como arquivo MP4 de verdade.
+- Config nova: `tamanhoMaximoVideoKB` (padrão 6000).
+- O jar agora inclui a biblioteca JCodec (licença BSD) para codificar e tocar o vídeo.
+
 ## 0.4.1
 - Corrigido: as linhas brancas (grade e mira) e o aviso do visor saíam nas fotos. Agora o visor some no instante da captura.
 - Corrigido: Esc dentro da câmera abria a tela de pausa. Agora só sai do modo câmera.

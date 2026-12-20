@@ -408,7 +408,7 @@ public class SocialApp implements PhoneApp {
 
     private void renderCompose(GuiGraphics g, Font font, int x, int y, int w, int h, int mouseX, int mouseY) {
         int ph = Math.min(w * 3 / 4, h - 46);
-        SocialUi.photo(g, font, composePhoto, x, y, w, ph);
+        SocialUi.photo(g, font, composePhoto, x, y, w, ph, true);
         int iy = y + ph + 6;
         SocialUi.input(host, g, font, x, iy, w, INPUT_H, "Legenda (opcional)", mouseX, mouseY, 0f);
         int by = iy + INPUT_H + 4;
@@ -447,7 +447,7 @@ public class SocialApp implements PhoneApp {
         Ui.text(g, font, ago, x + w - 2 - Ui.width(font, ago, 0.7f), cy + 6, 0.7f, SocialUi.MUTED);
         hits.add(x, cy + 2, w - 40, 14, () -> openProfile(p.author()));
         cy += 18;
-        SocialUi.photo(g, font, p.photo(), x, cy, w, ph);
+        SocialUi.photo(g, font, p.photo(), x, cy, w, ph, true);
         cy += ph + 4;
         for (FormattedCharSequence line : caption) {
             Ui.text(g, font, line, x + 2, cy, S, SocialUi.TEXT);
