@@ -15,11 +15,9 @@ public final class ServerEvents {
 
     public static void onStarted(ServerStartedEvent event) {
         SocialStore.start(event.getServer());
-        DiscordBridge.start(event.getServer());
     }
 
     public static void onStopping(ServerStoppingEvent event) {
-        DiscordBridge.stop();
         SocialStore.stop();
     }
 
@@ -37,14 +35,12 @@ public final class ServerEvents {
     public static void onLogin(PlayerEvent.PlayerLoggedInEvent event) {
         if (event.getEntity() instanceof ServerPlayer player) {
             SocialServer.playerJoined(player);
-            DiscordBridge.sendLogin(player.getGameProfile().getName(), true);
         }
     }
 
     public static void onLogout(PlayerEvent.PlayerLoggedOutEvent event) {
         if (event.getEntity() instanceof ServerPlayer player) {
             SocialServer.playerLeft(player);
-            DiscordBridge.sendLogin(player.getGameProfile().getName(), false);
         }
     }
 }

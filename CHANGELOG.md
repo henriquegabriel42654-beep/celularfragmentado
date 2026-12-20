@@ -1,5 +1,8 @@
 # Histórico de versões
 
+## 0.5.1
+- Removido: a ponte com o Discord (0.4.0) e as opções `discordToken`, `discordCanal` e `discordAvisarEntrada`. O chat e os posts do Fragram ficam só dentro do jogo.
+
 ## 0.5.0
 - Novo: **vídeo**. No modo câmera, **V** começa a gravar e **V** de novo para (máximo 10 segundos, 480 de largura, 10 quadros por segundo). Durante a gravação a interface some; um clique soa ao começar e outro ao parar. O vídeo é codificado em MP4 (H.264) e enviado ao servidor. **Sem som.**
 - Vídeos aparecem na Galeria e no Feed com um botão de play, e tocam em loop dentro do celular ao abrir. Dá para postar vídeo pelo **+ câmera**, e no Discord ele vai como arquivo MP4 de verdade.
