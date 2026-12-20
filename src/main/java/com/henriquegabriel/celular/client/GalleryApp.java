@@ -10,7 +10,7 @@ import net.minecraft.util.Mth;
 
 /** Galeria: as fotos tiradas pelo jogador. Dá para ver, postar no Fragram com legenda ou apagar. */
 public class GalleryApp implements PhoneApp {
-    private enum View { GRID, DETAIL, POST }
+    private enum View { GRID, DETAIL }
 
     private static final int GAP = 4;
 
@@ -46,35 +46,11 @@ public class GalleryApp implements PhoneApp {
     @Override
     public boolean back() {
         confirmDelete = false;
-        if (view == View.POST) {
-            view = View.DETAIL;
-            host.input().visible = false;
-            return true;
-        }
         if (view == View.DETAIL) {
             view = View.GRID;
             return true;
         }
         return false;
-    }
-
-    @Override
-    public void submit() {
-        if (view == View.POST) {
-            publish();
-        }
-    }
-
-    private void publish() {
-        CompoundTag args = new CompoundTag();
-        args.putString("photo", selected);
-        args.putString("caption", host.input().getValue().trim());
-        ClientSocial.send("post_create", args);
-        host.input().setValue("");
-        host.toast("Foto postada no Fragram");
-        view = View.DETAIL;
-        host.input().visible = false;
-        ClientSocial.send("feed");
     }
 
     @Override
@@ -99,7 +75,6 @@ public class GalleryApp implements PhoneApp {
         switch (view) {
             case GRID -> renderGrid(g, font, x, y, w, h, mouseX, mouseY, photos);
             case DETAIL -> renderDetail(g, font, x, y, w, h, mouseX, mouseY);
-            case POST -> renderPost(g, font, x, y, w, h, mouseX, mouseY);
         }
     }
 
@@ -146,19 +121,10 @@ public class GalleryApp implements PhoneApp {
         int ph = Math.min(w * 3 / 4, h - 30);
         SocialUi.photo(g, font, selected, x, y, w, ph);
         int by = y + ph + 6;
-        int bw = (w - GAP) / 2;
-        boolean h1 = SocialUi.inside(mouseX, mouseY, x, by, bw, 16);
-        SocialUi.button(g, font, x, by, bw, 16, "Postar", SocialUi.ACCENT_TOP, SocialUi.ACCENT_BOTTOM, h1);
-        hits.add(x, by, bw, 16, () -> {
-            view = View.POST;
-            host.input().setValue("");
-            host.input().setFocused(true);
-            confirmDelete = false;
-        });
-        boolean h2 = SocialUi.inside(mouseX, mouseY, x + bw + GAP, by, bw, 16);
-        SocialUi.button(g, font, x + bw + GAP, by, bw, 16, confirmDelete ? "Confirmar?" : "Apagar", 0xFFF87171,
-                0xFFDC2626, h2);
-        hits.add(x + bw + GAP, by, bw, 16, () -> {
+        boolean hover = SocialUi.inside(mouseX, mouseY, x, by, w, 16);
+        SocialUi.button(g, font, x, by, w, 16, confirmDelete ? "Confirmar exclusão?" : "Apagar", 0xFFF87171,
+                0xFFDC2626, hover);
+        hits.add(x, by, w, 16, () -> {
             if (confirmDelete) {
                 ClientSocial.send("photo_delete", "id", selected);
                 view = View.GRID;
@@ -167,18 +133,7 @@ public class GalleryApp implements PhoneApp {
                 confirmDelete = true;
             }
         });
-    }
-
-    private void renderPost(GuiGraphics g, Font font, int x, int y, int w, int h, int mouseX, int mouseY) {
-        int ph = Math.min(w * 3 / 4, h - 50);
-        SocialUi.photo(g, font, selected, x, y, w, ph);
-        int iy = y + ph + 6;
-        SocialUi.input(host, g, font, x, iy, w, 16, "Legenda (opcional)", mouseX, mouseY, 0f);
-        int by = iy + 20;
-        boolean hover = SocialUi.inside(mouseX, mouseY, x, by, w, 16);
-        SocialUi.button(g, font, x, by, w, 16, "Publicar no Fragram", SocialUi.ACCENT_TOP, SocialUi.ACCENT_BOTTOM,
-                hover);
-        hits.add(x, by, w, 16, this::publish);
+        Ui.text(g, font, "Para postar, use o + no Fragram.", x + 2, by + 22, 0.7f, SocialUi.MUTED);
     }
 
     @Override

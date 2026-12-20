@@ -1,5 +1,11 @@
 # Histórico de versões
 
+## 0.4.1
+- Corrigido: as linhas brancas (grade e mira) e o aviso do visor saíam nas fotos. Agora o visor some no instante da captura.
+- Corrigido: Esc dentro da câmera abria a tela de pausa. Agora só sai do modo câmera.
+- Novo: câmera frontal (selfie). Aperte **R** no modo câmera para trocar entre a de trás e a da frente.
+- Mudado: o botão Postar saiu da Galeria. No Fragram, o botão **+ câmera** no topo do Feed deixa escolher uma foto, escrever a legenda e publicar.
+
 ## 0.4.0
 - Novo: **ponte com o Discord**. O chat geral do Fragram e os posts com foto vão para um canal do Discord, e o que escreverem nesse canal aparece no chat do jogo (como "Nome (Discord)"). Opcional: avisar quando alguém entra ou sai.
 - Configuração no servidor, em `celularfragmentado-common.toml`: `discordToken` (token do bot), `discordCanal` (ID do canal) e `discordAvisarEntrada`. Vazio = desligado. Veja o passo a passo no README.

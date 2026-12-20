@@ -5,6 +5,9 @@ import java.util.UUID;
 import com.henriquegabriel.celular.CelularMod;
 import com.mojang.blaze3d.platform.NativeImage;
 
+import org.lwjgl.glfw.GLFW;
+
+import net.minecraft.client.CameraType;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
@@ -16,6 +19,7 @@ import net.minecraft.sounds.SoundEvents;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.InputEvent;
 import net.neoforged.neoforge.client.event.RenderFrameEvent;
+import net.neoforged.neoforge.client.event.ScreenEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 import com.henriquegabriel.celular.net.SocialAction;
 
@@ -30,6 +34,8 @@ public final class CameraMode {
     private static boolean previousHideGui;
     private static int flash;
     private static long lastShot;
+    private static boolean selfie;
+    private static CameraType savedCamera = CameraType.FIRST_PERSON;
 
     private CameraMode() {
     }
@@ -43,10 +49,15 @@ public final class CameraMode {
         mc.setScreen(null);
         active = true;
         phase = 0;
-        ClientSocial.actionBar("Modo câmera: clique para fotografar, Esc para sair");
+        selfie = false;
+        savedCamera = mc.options.getCameraType();
+        mc.options.setCameraType(CameraType.FIRST_PERSON);
     }
 
     public static void exit() {
+        if (active) {
+            Minecraft.getInstance().options.setCameraType(savedCamera);
+        }
         active = false;
         if (phase != 0) {
             Minecraft.getInstance().options.hideGui = previousHideGui;
@@ -61,6 +72,23 @@ public final class CameraMode {
             event.setCanceled(true);
             event.setSwingHand(false);
             shoot();
+        }
+    }
+
+    /** Esc dentro da câmera sai do modo câmera em vez de abrir a tela de pausa. */
+    public static void onScreenOpening(ScreenEvent.Opening event) {
+        if (active && event.getNewScreen() instanceof net.minecraft.client.gui.screens.PauseScreen) {
+            event.setCanceled(true);
+            exit();
+        }
+    }
+
+    /** R troca entre a câmera de trás e a da frente (selfie). */
+    public static void onKey(InputEvent.Key event) {
+        if (active && phase == 0 && event.getAction() == GLFW.GLFW_PRESS && event.getKey() == GLFW.GLFW_KEY_R) {
+            selfie = !selfie;
+            Minecraft.getInstance().options.setCameraType(selfie ? CameraType.THIRD_PERSON_FRONT
+                    : CameraType.FIRST_PERSON);
         }
     }
 
@@ -146,7 +174,8 @@ public final class CameraMode {
     // ---- Visor ------------------------------------------------------------------------------------
 
     public static void renderOverlay(GuiGraphics g, DeltaTracker delta) {
-        if (!active) {
+        // Durante a captura o visor some, senão ele sai na foto.
+        if (!active || phase != 0) {
             return;
         }
         Minecraft mc = Minecraft.getInstance();
@@ -171,11 +200,11 @@ public final class CameraMode {
         g.fill(w / 2 - 5, h / 2, w / 2 + 6, h / 2 + 1, c);
         g.fill(w / 2, h / 2 - 5, w / 2 + 1, h / 2 + 6, c);
 
-        Ui.rrect(g, m + 4, m + 4, 44, 12, 6, 0x99000000);
+        Ui.rrect(g, m + 4, m + 4, selfie ? 60 : 44, 12, 6, 0x99000000);
         g.fill(m + 10, m + 8, m + 14, m + 12, 0xFFEF4444);
-        Ui.text(g, font, "FOTO", m + 18, m + 7, 0.8f, 0xFFFFFFFF);
+        Ui.text(g, font, selfie ? "FRONTAL" : "FOTO", m + 18, m + 7, 0.8f, 0xFFFFFFFF);
 
-        String hint = "Clique para fotografar  ·  Esc para sair";
+        String hint = "Clique: foto  ·  R: trocar câmera  ·  Esc: sair";
         float tw = Ui.width(font, hint, 0.9f);
         Ui.rrect(g, (int) (w / 2f - tw / 2f) - 8, h - 34, (int) tw + 16, 14, 7, 0x99000000);
         Ui.text(g, font, hint, w / 2f - tw / 2f, h - 30, 0.9f, 0xFFFFFFFF);

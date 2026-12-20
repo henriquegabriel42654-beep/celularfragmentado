@@ -17,6 +17,8 @@ public class CelularClient {
                 ResourceLocation.fromNamespaceAndPath(CelularMod.MODID, "camera"), CameraMode::renderOverlay));
         NeoForge.EVENT_BUS.addListener(CameraMode::onInteraction);
         NeoForge.EVENT_BUS.addListener(CameraMode::onClientTick);
+        NeoForge.EVENT_BUS.addListener(CameraMode::onScreenOpening);
+        NeoForge.EVENT_BUS.addListener(CameraMode::onKey);
         NeoForge.EVENT_BUS.addListener(CameraMode::onRenderFramePost);
     }
 }

@@ -11,7 +11,7 @@ import net.minecraft.util.Mth;
 
 /** Fragram: a rede social do modpack. Feed de fotos, chat geral, mensagens diretas e perfis. */
 public class SocialApp implements PhoneApp {
-    private enum View { FEED, POST, PROFILE, CHAT, DMS, DM }
+    private enum View { FEED, POST, PROFILE, CHAT, DMS, DM, PICK, COMPOSE }
 
     private static final String[] TABS = {"Feed", "Chat", "Msgs", "Eu"};
     private static final float S = 0.8f;
@@ -30,6 +30,7 @@ public class SocialApp implements PhoneApp {
     private int seenChat = -1;
     private int seenDm = -1;
     private boolean confirmDelete;
+    private String composePhoto = "";
 
     @Override
     public String title() {
@@ -129,6 +130,16 @@ public class SocialApp implements PhoneApp {
                 setView(View.DMS);
                 return true;
             }
+            case PICK -> {
+                setView(View.FEED);
+                return true;
+            }
+            case COMPOSE -> {
+                view = View.PICK;
+                scroll = 0;
+                host.input().visible = false;
+                return true;
+            }
             default -> {
                 return false;
             }
@@ -152,6 +163,10 @@ public class SocialApp implements PhoneApp {
                 args.putString("text", text);
                 ClientSocial.send("dm_send", args);
             }
+            case COMPOSE -> {
+                publish();
+                return;
+            }
             case POST -> {
                 CompoundTag args = new CompoundTag();
                 args.putString("id", postId);
@@ -163,6 +178,23 @@ public class SocialApp implements PhoneApp {
             }
         }
         host.input().setValue("");
+    }
+
+    private void openPick() {
+        ClientSocial.send("photos");
+        view = View.PICK;
+        scroll = 0;
+        host.input().visible = false;
+    }
+
+    private void publish() {
+        CompoundTag args = new CompoundTag();
+        args.putString("photo", composePhoto);
+        args.putString("caption", host.input().getValue().trim());
+        ClientSocial.send("post_create", args);
+        host.toast("Foto postada!");
+        ClientSocial.feed = null;
+        setView(View.FEED);
     }
 
     @Override
@@ -189,13 +221,15 @@ public class SocialApp implements PhoneApp {
             case CHAT -> renderChat(g, font, x, y, w, bodyH, mouseX, mouseY);
             case DMS -> renderDms(g, font, x, y, w, bodyH, mouseX, mouseY);
             case DM -> renderDm(g, font, x, y, w, bodyH, mouseX, mouseY);
+            case PICK -> renderPick(g, font, x, y, w, bodyH, mouseX, mouseY);
+            case COMPOSE -> renderCompose(g, font, x, y, w, bodyH, mouseX, mouseY);
         }
         renderTabs(g, font, x, y + h - TAB_H, w, mouseX, mouseY);
     }
 
     private int activeTab() {
         return switch (view) {
-            case FEED, POST -> 0;
+            case FEED, POST, PICK, COMPOSE -> 0;
             case CHAT -> 1;
             case DMS, DM -> 2;
             case PROFILE -> profileId.equals(ClientSocial.myId()) ? 3 : 0;
@@ -262,6 +296,17 @@ public class SocialApp implements PhoneApp {
     }
 
     private void renderFeed(GuiGraphics g, Font font, int x, int y, int w, int h, int mouseX, int mouseY) {
+        // Barra de cima: título e o botão "+ câmera" para postar uma foto.
+        Ui.text(g, font, "Feed", x + 2, y + 3, 0.9f, 0xFFFFFFFF);
+        int bw = 30;
+        int bx = x + w - bw;
+        boolean hover = SocialUi.inside(mouseX, mouseY, bx, y, bw, 14);
+        Ui.rrectGradient(g, bx, y, bw, 14, 7, hover ? 0xFFF9A8D4 : SocialUi.ACCENT_TOP, SocialUi.ACCENT_BOTTOM);
+        Ui.text(g, font, "+", bx + 5, y + 3, 1.0f, 0xFFFFFFFF);
+        Glyphs.CAMERA.draw(g, bx + 15, y + 2, 1, 0xFFFFFFFF);
+        hits.add(bx, y, bw, 14, this::openPick);
+        y += 17;
+        h -= 17;
         List<ClientSocial.Post> feed = ClientSocial.feed;
         if (feed == null) {
             note(g, font, x, y, w, h, "Carregando o feed...");
@@ -316,6 +361,60 @@ public class SocialApp implements PhoneApp {
         hits.add(x + 2, fy - 1, 30, 12, () -> ClientSocial.send("like", "id", p.id()));
         Ui.text(g, font, p.comments() + " comentários", x + 36, fy + 1, 0.75f, SocialUi.MUTED);
         hits.add(x + 34, fy - 1, w - 36, 12, () -> openPost(p.id()));
+    }
+
+    // ---- Postar (escolher foto e legenda) ---------------------------------------------------------
+
+    private void renderPick(GuiGraphics g, Font font, int x, int y, int w, int h, int mouseX, int mouseY) {
+        Ui.text(g, font, "Escolha uma foto para postar", x + 2, y + 2, 0.85f, 0xFFFFFFFF);
+        int top = y + 14;
+        int viewH = h - 14;
+        List<ClientSocial.PhotoRef> photos = ClientSocial.photos;
+        if (photos == null) {
+            note(g, font, x, top, w, viewH, "Carregando suas fotos...");
+            return;
+        }
+        if (photos.isEmpty()) {
+            note(g, font, x, top, w, viewH, "Você ainda não tem fotos. Abra o app Câmera e tire uma!");
+            return;
+        }
+        int cell = (w - 4) / 2;
+        int cellH = cell * 3 / 4;
+        int rows = (photos.size() + 1) / 2;
+        clampScroll(rows * (cellH + 4), viewH);
+        g.enableScissor(x, top, x + w, top + viewH);
+        hits.clip(x, top, w, viewH);
+        for (int i = 0; i < photos.size(); i++) {
+            int px = x + (i % 2) * (cell + 4);
+            int py = top + (i / 2) * (cellH + 4) - (int) scroll;
+            if (py + cellH < top || py > top + viewH) {
+                continue;
+            }
+            ClientSocial.PhotoRef ref = photos.get(i);
+            SocialUi.photo(g, font, ref.id(), px, py, cell, cellH);
+            if (SocialUi.inside(mouseX, mouseY, px, py, cell, cellH)) {
+                g.fill(px, py, px + cell, py + cellH, 0x33FFFFFF);
+            }
+            hits.add(px, py, cell, cellH, () -> {
+                composePhoto = ref.id();
+                view = View.COMPOSE;
+                host.input().setValue("");
+                host.input().setFocused(true);
+            });
+        }
+        g.disableScissor();
+        hits.unclip();
+    }
+
+    private void renderCompose(GuiGraphics g, Font font, int x, int y, int w, int h, int mouseX, int mouseY) {
+        int ph = Math.min(w * 3 / 4, h - 46);
+        SocialUi.photo(g, font, composePhoto, x, y, w, ph);
+        int iy = y + ph + 6;
+        SocialUi.input(host, g, font, x, iy, w, INPUT_H, "Legenda (opcional)", mouseX, mouseY, 0f);
+        int by = iy + INPUT_H + 4;
+        boolean hover = SocialUi.inside(mouseX, mouseY, x, by, w, 16);
+        SocialUi.button(g, font, x, by, w, 16, "Publicar", SocialUi.ACCENT_TOP, SocialUi.ACCENT_BOTTOM, hover);
+        hits.add(x, by, w, 16, this::publish);
     }
 
     // ---- Post -------------------------------------------------------------------------------------
