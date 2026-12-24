@@ -35,6 +35,12 @@ public final class ClientSocial {
     public record PhotoRef(String id, long time) {
     }
 
+    public record StoryGroup(String uuid, String name, int count, long time, boolean seen) {
+    }
+
+    public record StoryItem(String id, String photo, long time, int views, List<String> viewers) {
+    }
+
     public record Profile(String uuid, String name, int likes, List<Post> posts) {
     }
 
@@ -53,6 +59,12 @@ public final class ClientSocial {
     public static String dmName = "";
     public static List<Msg> dmMsgs;
     public static int unread;
+    public static List<StoryGroup> storyGroups = List.of();
+    public static List<StoryItem> storyItems;
+    public static String storyOwner = "";
+    public static String storyOwnerName = "";
+    /** Sobe quando a lista de stories de um jogador chega, para o visualizador abrir. */
+    public static int storyVersion;
     /** Sobe a cada mensagem nova, para as telas rolarem até o fim. */
     public static int chatVersion;
     public static int dmVersion;
@@ -137,6 +149,33 @@ public final class ClientSocial {
             }
             case "dm_msg" -> onDmMessage(readMsg(tag));
             case "unread" -> unread = tag.getInt("n");
+            case "stories" -> {
+                List<StoryGroup> list = new ArrayList<>();
+                for (Tag t : tag.getList("groups", Tag.TAG_COMPOUND)) {
+                    CompoundTag c = (CompoundTag) t;
+                    list.add(new StoryGroup(c.getString("uuid"), c.getString("name"), c.getInt("count"),
+                            c.getLong("time"), c.getBoolean("seen")));
+                }
+                storyGroups = list;
+            }
+            case "story_items" -> {
+                List<StoryItem> list = new ArrayList<>();
+                for (Tag t : tag.getList("items", Tag.TAG_COMPOUND)) {
+                    CompoundTag c = (CompoundTag) t;
+                    List<String> viewers = new ArrayList<>();
+                    for (Tag v : c.getList("viewers", Tag.TAG_COMPOUND)) {
+                        viewers.add(((CompoundTag) v).getString("name"));
+                    }
+                    list.add(new StoryItem(c.getString("id"), c.getString("photo"), c.getLong("time"),
+                            c.getInt("views"), viewers));
+                }
+                storyOwner = tag.getString("uuid");
+                storyOwnerName = tag.getString("name");
+                storyItems = list;
+                storyVersion++;
+            }
+            case "call" -> CallClient.onState(tag);
+            case "vframe" -> CallClient.onFrame(tag.getByteArray("d"));
             default -> {
             }
         }

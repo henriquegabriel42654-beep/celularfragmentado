@@ -1,5 +1,11 @@
 # Histórico de versões
 
+## 0.6.0
+- Novo: **Story**. Bolinhas com os jogadores no topo do Feed do Fragram. Toque na sua para postar uma foto ou vídeo da Galeria; o story some depois de 24 horas. Tocar numa bolinha abre em tela cheia, avança sozinho (toque na esquerda volta, no resto avança) e mostra o tempo. O dono vê quem viu e pode apagar.
+- Novo: app **Chamadas**. Lista quem está online, com botões **Voz** e **Vídeo**. Quem recebe vê "Atender" e "Recusar" (o celular abre sozinho e toca um som). Chamada sem resposta cai em 30 segundos.
+- Chamada de voz usa o **Simple Voice Chat**: os dois entram num grupo privado, isolado do resto, e saem ao desligar. Sem o Voice Chat instalado a chamada funciona, mas sem áudio.
+- Vídeo chamada: a câmera do jogo vai para a **terceira pessoa** e a tela de cada jogador (sem o celular na frente) é mandada em quadros pequenos (192x108, ~6 por segundo) para a outra pessoa. O áudio vai pelo Voice Chat.
+
 ## 0.5.1
 - Removido: a ponte com o Discord (0.4.0) e as opções `discordToken`, `discordCanal` e `discordAvisarEntrada`. O chat e os posts do Fragram ficam só dentro do jogo.
 

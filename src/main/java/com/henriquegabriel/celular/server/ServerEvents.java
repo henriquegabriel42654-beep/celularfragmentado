@@ -23,6 +23,7 @@ public final class ServerEvents {
 
     /** Salva os dados a cada 10 segundos, se algo mudou. */
     public static void onTick(ServerTickEvent.Post event) {
+        CallServer.tick(event.getServer());
         if (++ticks >= 200) {
             ticks = 0;
             SocialStore store = SocialStore.get();

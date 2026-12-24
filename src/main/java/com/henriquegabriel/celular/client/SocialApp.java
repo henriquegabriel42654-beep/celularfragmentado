@@ -11,7 +11,7 @@ import net.minecraft.util.Mth;
 
 /** Fragram: a rede social do modpack. Feed de fotos, chat geral, mensagens diretas e perfis. */
 public class SocialApp implements PhoneApp {
-    private enum View { FEED, POST, PROFILE, CHAT, DMS, DM, PICK, COMPOSE }
+    private enum View { FEED, POST, PROFILE, CHAT, DMS, DM, PICK, COMPOSE, STORY }
 
     private static final String[] TABS = {"Feed", "Chat", "Msgs", "Eu"};
     private static final float S = 0.8f;
@@ -31,6 +31,14 @@ public class SocialApp implements PhoneApp {
     private int seenDm = -1;
     private boolean confirmDelete;
     private String composePhoto = "";
+    private boolean pickForStory;
+    private int storyIdx;
+    private int storyTicks;
+    private int storySeenIdx = -1;
+    private int storyWait;
+    private double bubbleScroll;
+    private int lastMouseY;
+    private int bubbleTop;
 
     @Override
     public String title() {
@@ -130,6 +138,10 @@ public class SocialApp implements PhoneApp {
                 setView(View.DMS);
                 return true;
             }
+            case STORY -> {
+                setView(View.FEED);
+                return true;
+            }
             case PICK -> {
                 setView(View.FEED);
                 return true;
@@ -180,11 +192,44 @@ public class SocialApp implements PhoneApp {
         host.input().setValue("");
     }
 
+    private void openStory(String uuid) {
+        ClientSocial.storyItems = null;
+        ClientSocial.send("story_get", "uuid", uuid);
+        setView(View.STORY);
+        storyIdx = 0;
+        storyTicks = 0;
+        storySeenIdx = -1;
+        storyWait = 0;
+    }
+
+    private void nextStory() {
+        List<ClientSocial.StoryItem> items = ClientSocial.storyItems;
+        storyTicks = 0;
+        if (items == null || storyIdx + 1 >= items.size()) {
+            setView(View.FEED);
+        } else {
+            storyIdx++;
+        }
+    }
+
+    private void prevStory() {
+        storyTicks = 0;
+        if (storyIdx > 0) {
+            storyIdx--;
+        }
+    }
+
     private void openPick() {
+        pickForStory = false;
         ClientSocial.send("photos");
         view = View.PICK;
         scroll = 0;
         host.input().visible = false;
+    }
+
+    private void openStoryPick() {
+        openPick();
+        pickForStory = true;
     }
 
     private void publish() {
@@ -200,6 +245,25 @@ public class SocialApp implements PhoneApp {
     @Override
     public void tick() {
         ticks++;
+        if (view == View.STORY) {
+            List<ClientSocial.StoryItem> items = ClientSocial.storyItems;
+            if (items == null) {
+                if (++storyWait > 100) {
+                    setView(View.FEED);
+                }
+            } else if (items.isEmpty()) {
+                setView(View.FEED);
+            } else {
+                if (storyIdx >= items.size()) {
+                    storyIdx = items.size() - 1;
+                }
+                PhotoCache.Photo ph = PhotoCache.get(items.get(storyIdx).photo());
+                boolean video = ph != null && ph.video();
+                if ((ph != null || PhotoCache.isMissing(items.get(storyIdx).photo())) && ++storyTicks >= (video ? 160 : 100)) {
+                    nextStory();
+                }
+            }
+        }
         if (view == View.FEED && ticks % 200 == 0) {
             ClientSocial.send("feed");
         } else if (view == View.DMS && ticks % 100 == 0) {
@@ -223,13 +287,17 @@ public class SocialApp implements PhoneApp {
             case DM -> renderDm(g, font, x, y, w, bodyH, mouseX, mouseY);
             case PICK -> renderPick(g, font, x, y, w, bodyH, mouseX, mouseY);
             case COMPOSE -> renderCompose(g, font, x, y, w, bodyH, mouseX, mouseY);
+            case STORY -> {
+                renderStory(g, font, x, y, w, h, mouseX, mouseY);
+                return;
+            }
         }
         renderTabs(g, font, x, y + h - TAB_H, w, mouseX, mouseY);
     }
 
     private int activeTab() {
         return switch (view) {
-            case FEED, POST, PICK, COMPOSE -> 0;
+            case FEED, POST, PICK, COMPOSE, STORY -> 0;
             case CHAT -> 1;
             case DMS, DM -> 2;
             case PROFILE -> profileId.equals(ClientSocial.myId()) ? 3 : 0;
@@ -307,6 +375,11 @@ public class SocialApp implements PhoneApp {
         hits.add(bx, y, bw, 14, this::openPick);
         y += 17;
         h -= 17;
+        lastMouseY = mouseY;
+        bubbleTop = y;
+        renderBubbles(g, font, x, y, w, mouseX, mouseY);
+        y += 36;
+        h -= 36;
         List<ClientSocial.Post> feed = ClientSocial.feed;
         if (feed == null) {
             note(g, font, x, y, w, h, "Carregando o feed...");
@@ -333,6 +406,125 @@ public class SocialApp implements PhoneApp {
         }
         g.disableScissor();
         hits.unclip();
+    }
+
+    // ---- Stories ----------------------------------------------------------------------------------
+
+    private void bubble(GuiGraphics g, Font font, int bx, int y, String uuid, String label, boolean seen,
+            boolean plus, boolean hover) {
+        int size = 24;
+        int ringTop = seen ? 0xFF4B5268 : SocialUi.ACCENT_TOP;
+        int ringBottom = seen ? 0xFF3A4056 : 0xFFFBBF24;
+        Ui.rrectGradient(g, bx, y, size, size, 12, ringTop, ringBottom);
+        Ui.rrect(g, bx + 2, y + 2, size - 4, size - 4, 10, 0xFF0F1220);
+        SocialUi.avatar(g, uuid, bx + 5, y + 5, 14);
+        if (hover) {
+            Ui.rrect(g, bx, y, size, size, 12, 0x22FFFFFF);
+        }
+        if (plus) {
+            Ui.rrect(g, bx + size - 9, y + size - 9, 10, 10, 5, 0xFF3B82F6);
+            g.fill(bx + size - 6, y + size - 5, bx + size - 1, y + size - 4, 0xFFFFFFFF);
+            g.fill(bx + size - 4, y + size - 7, bx + size - 3, y + size - 2, 0xFFFFFFFF);
+        }
+        Ui.centered(g, font, Ui.fit(font, label, size + 6, 0.6f), bx + size / 2f, y + size + 2, 0.6f,
+                SocialUi.MUTED);
+    }
+
+    private void renderBubbles(GuiGraphics g, Font font, int x, int y, int w, int mouseX, int mouseY) {
+        int step = 30;
+        String me = ClientSocial.myId();
+        ClientSocial.StoryGroup mine = null;
+        java.util.List<ClientSocial.StoryGroup> others = new java.util.ArrayList<>();
+        for (ClientSocial.StoryGroup grp : ClientSocial.storyGroups) {
+            if (grp.uuid().equals(me)) {
+                mine = grp;
+            } else {
+                others.add(grp);
+            }
+        }
+        int total = (others.size() + 1) * step;
+        bubbleScroll = Mth.clamp(bubbleScroll, 0, Math.max(0, total - w));
+        g.enableScissor(x, y, x + w, y + 36);
+        hits.clip(x, y, w, 36);
+        int bx = x - (int) bubbleScroll;
+        boolean hoverMe = SocialUi.inside(mouseX, mouseY, bx, y, 24, 24);
+        bubble(g, font, bx, y, me, "Seu story", mine == null || mine.seen(), mine == null, hoverMe);
+        if (mine == null) {
+            hits.add(bx, y, 28, 36, this::openStoryPick);
+        } else {
+            hits.add(bx, y, 28, 36, () -> openStory(me));
+            hits.add(bx + 15, y + 15, 12, 12, this::openStoryPick);
+        }
+        if (mine != null) {
+            Ui.rrect(g, bx + 15, y + 15, 10, 10, 5, 0xFF3B82F6);
+            g.fill(bx + 17, y + 19, bx + 23, y + 20, 0xFFFFFFFF);
+            g.fill(bx + 19, y + 17, bx + 20, y + 23, 0xFFFFFFFF);
+        }
+        bx += step;
+        for (ClientSocial.StoryGroup grp : others) {
+            boolean hv = SocialUi.inside(mouseX, mouseY, bx, y, 24, 24);
+            bubble(g, font, bx, y, grp.uuid(), grp.name(), grp.seen(), false, hv);
+            hits.add(bx, y, 28, 36, () -> openStory(grp.uuid()));
+            bx += step;
+        }
+        g.disableScissor();
+        hits.unclip();
+    }
+
+    private void renderStory(GuiGraphics g, Font font, int x, int y, int w, int h, int mouseX, int mouseY) {
+        List<ClientSocial.StoryItem> items = ClientSocial.storyItems;
+        Ui.rrect(g, x, y, w, h, 8, 0xFF05060A);
+        if (items == null || items.isEmpty()) {
+            Ui.centered(g, font, items == null ? "Carregando..." : "Sem stories.", x + w / 2f, y + h / 2f - 4, 0.8f,
+                    SocialUi.MUTED);
+            return;
+        }
+        storyIdx = Mth.clamp(storyIdx, 0, items.size() - 1);
+        ClientSocial.StoryItem item = items.get(storyIdx);
+        if (storySeenIdx != storyIdx) {
+            storySeenIdx = storyIdx;
+            ClientSocial.send("story_view", "id", item.id());
+        }
+        SocialUi.photo(g, font, item.photo(), x, y, w, h, true);
+        // Barras de progresso.
+        PhotoCache.Photo ph = PhotoCache.get(item.photo());
+        int dur = ph != null && ph.video() ? 160 : 100;
+        int segW = (w - 8 - (items.size() - 1) * 2) / items.size();
+        for (int i = 0; i < items.size(); i++) {
+            int sx = x + 4 + i * (segW + 2);
+            g.fill(sx, y + 4, sx + segW, y + 6, 0x66FFFFFF);
+            int fill = i < storyIdx ? segW : i == storyIdx ? segW * Math.min(storyTicks, dur) / dur : 0;
+            g.fill(sx, y + 4, sx + fill, y + 6, 0xFFFFFFFF);
+        }
+        // Quem postou.
+        g.fillGradient(x, y + 7, x + w, y + 24, 0xAA000000, 0x00000000);
+        SocialUi.avatar(g, ClientSocial.storyOwner, x + 5, y + 9, 10);
+        Ui.text(g, font, ClientSocial.storyOwnerName + " · " + SocialUi.timeAgo(item.time()), x + 19, y + 11, 0.75f,
+                0xFFFFFFFF);
+        boolean mine = ClientSocial.storyOwner.equals(ClientSocial.myId());
+        // Tocar à esquerda volta, no resto avança (registrado primeiro: os botões abaixo têm prioridade).
+        hits.add(x, y + 24, w / 3, h - 24, this::prevStory);
+        hits.add(x + w / 3, y + 24, w - w / 3, h - 24, this::nextStory);
+        // Fechar.
+        int cx = x + w - 14;
+        boolean hx = SocialUi.inside(mouseX, mouseY, cx, y + 8, 12, 12);
+        Ui.rrect(g, cx, y + 8, 12, 12, 6, hx ? 0xCC000000 : 0x88000000);
+        Ui.centered(g, font, "x", cx + 6, y + 11, 0.8f, 0xFFFFFFFF);
+        hits.add(x + w - 16, y + 7, 16, 16, () -> setView(View.FEED));
+        if (mine) {
+            int by = y + h - 30;
+            g.fillGradient(x, by - 8, x + w, y + h, 0x00000000, 0xCC000000);
+            String seen = item.views() == 0 ? "Ninguém viu ainda" : item.views() + " viram: "
+                    + String.join(", ", item.viewers());
+            Ui.text(g, font, Ui.fit(font, seen, w - 44, 0.7f), x + 5, by + 4, 0.7f, 0xFFFFFFFF);
+            int dw = 36;
+            boolean hd = SocialUi.inside(mouseX, mouseY, x + w - dw - 4, by + 12, dw, 14);
+            SocialUi.button(g, font, x + w - dw - 4, by + 12, dw, 14, "Apagar", 0xFFF87171, 0xFFDC2626, hd);
+            hits.add(x + w - dw - 4, by + 12, dw, 14, () -> {
+                ClientSocial.send("story_delete", "id", item.id());
+                setView(View.FEED);
+            });
+        }
     }
 
     private void drawCard(GuiGraphics g, Font font, int x, int y, int w, int ch, ClientSocial.Post p, int mouseX,
@@ -366,7 +558,8 @@ public class SocialApp implements PhoneApp {
     // ---- Postar (escolher foto e legenda) ---------------------------------------------------------
 
     private void renderPick(GuiGraphics g, Font font, int x, int y, int w, int h, int mouseX, int mouseY) {
-        Ui.text(g, font, "Escolha uma foto para postar", x + 2, y + 2, 0.85f, 0xFFFFFFFF);
+        Ui.text(g, font, pickForStory ? "Escolha para o story" : "Escolha uma foto para postar", x + 2, y + 2,
+                0.85f, 0xFFFFFFFF);
         int top = y + 14;
         int viewH = h - 14;
         List<ClientSocial.PhotoRef> photos = ClientSocial.photos;
@@ -396,6 +589,12 @@ public class SocialApp implements PhoneApp {
                 g.fill(px, py, px + cell, py + cellH, 0x33FFFFFF);
             }
             hits.add(px, py, cell, cellH, () -> {
+                if (pickForStory) {
+                    ClientSocial.send("story_create", "photo", ref.id());
+                    ClientSocial.send("feed");
+                    setView(View.FEED);
+                    return;
+                }
                 composePhoto = ref.id();
                 view = View.COMPOSE;
                 host.input().setValue("");
@@ -726,6 +925,10 @@ public class SocialApp implements PhoneApp {
 
     @Override
     public boolean scroll(double amount) {
+        if (view == View.FEED && lastMouseY >= bubbleTop && lastMouseY < bubbleTop + 36) {
+            bubbleScroll = Math.max(0, bubbleScroll - amount * 20);
+            return true;
+        }
         scroll = Mth.clamp(scroll - amount * 16, 0, Math.max(maxScroll, 0));
         return true;
     }

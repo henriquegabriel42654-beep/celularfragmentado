@@ -73,7 +73,18 @@ public final class SocialStore {
         public long time;
     }
 
+    public static class Story {
+        public String id;
+        public String photo;
+        public String owner;
+        public long time;
+        public List<String> viewers = new ArrayList<>();
+    }
+
+    public static final long STORY_LIFETIME_MS = 24L * 60 * 60 * 1000;
+
     public static class Data {
+        public List<Story> stories = new ArrayList<>();
         public List<PhotoMeta> photos = new ArrayList<>();
         public List<Post> posts = new ArrayList<>();
         public List<ChatMsg> chat = new ArrayList<>();
@@ -122,6 +133,9 @@ public final class SocialStore {
                     Data loaded = GSON.fromJson(reader, Data.class);
                     if (loaded != null) {
                         data = loaded;
+                        if (data.stories == null) {
+                            data.stories = new ArrayList<>();
+                        }
                     }
                 }
             }
@@ -248,12 +262,62 @@ public final class SocialStore {
     public void deletePhoto(String id) {
         data.photos.removeIf(p -> p.id.equals(id));
         data.posts.removeIf(p -> p.photo.equals(id));
+        data.stories.removeIf(st -> st.photo.equals(id));
         try {
             Files.deleteIfExists(photoDir.resolve(id + ".img"));
         } catch (IOException e) {
             CelularMod.LOGGER.warn("Não consegui apagar o arquivo da foto {}", id, e);
         }
         touch();
+    }
+
+    // ---- Stories -----------------------------------------------------------------------------------
+
+    /** Tira os stories com mais de 24 horas. */
+    public void expireStories() {
+        if (data.stories.removeIf(st -> System.currentTimeMillis() - st.time > STORY_LIFETIME_MS)) {
+            touch();
+        }
+    }
+
+    public List<Story> stories() {
+        expireStories();
+        List<Story> out = new ArrayList<>(data.stories);
+        out.sort(Comparator.comparingLong((Story st) -> st.time));
+        return out;
+    }
+
+    public Story story(String id) {
+        for (Story st : data.stories) {
+            if (st.id.equals(id)) {
+                return st;
+            }
+        }
+        return null;
+    }
+
+    public Story addStory(String photo, String owner) {
+        expireStories();
+        Story st = new Story();
+        st.id = UUID.randomUUID().toString();
+        st.photo = photo;
+        st.owner = owner;
+        st.time = System.currentTimeMillis();
+        data.stories.add(st);
+        touch();
+        return st;
+    }
+
+    public void deleteStory(String id) {
+        data.stories.removeIf(st -> st.id.equals(id));
+        touch();
+    }
+
+    public void markViewed(Story st, String viewer) {
+        if (!st.owner.equals(viewer) && !st.viewers.contains(viewer)) {
+            st.viewers.add(viewer);
+            touch();
+        }
     }
 
     // ---- Posts ------------------------------------------------------------------------------------

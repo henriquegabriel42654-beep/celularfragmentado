@@ -27,6 +27,7 @@ public class PhoneScreen extends net.minecraft.client.gui.screens.Screen impleme
             new Entry("Câmera", Glyphs.CAMERA, 0xFF7DD3FC, 0xFF2563EB, CameraApp::new),
             new Entry("Galeria", Glyphs.GALLERY, 0xFFFDBA74, 0xFFEA580C, GalleryApp::new),
             new Entry("Fragram", Glyphs.CHAT, 0xFFF9A8D4, 0xFFDB2777, SocialApp::new),
+            new Entry("Chamadas", Glyphs.PHONE, 0xFF86EFAC, 0xFF16A34A, CallApp::new),
     };
 
     private PhoneApp app;
@@ -57,6 +58,17 @@ public class PhoneScreen extends net.minecraft.client.gui.screens.Screen impleme
             input.setBordered(false);
             input.setMaxLength(200);
             input.visible = false;
+        }
+        if (app == null && CallClient.inCall()) {
+            openApp(new CallApp());
+        }
+    }
+
+    /** Leva para a tela de chamada (quando alguém liga ou a chamada começa). */
+    public void showCall() {
+        if (!(app instanceof CallApp)) {
+            goHome();
+            openApp(new CallApp());
         }
     }
 

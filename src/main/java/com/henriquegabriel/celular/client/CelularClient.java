@@ -20,5 +20,7 @@ public class CelularClient {
         NeoForge.EVENT_BUS.addListener(CameraMode::onScreenOpening);
         NeoForge.EVENT_BUS.addListener(CameraMode::onKey);
         NeoForge.EVENT_BUS.addListener(CameraMode::onRenderFramePost);
+        NeoForge.EVENT_BUS.addListener(CallClient::onClientTick);
+        NeoForge.EVENT_BUS.addListener(CallClient::onRenderLevel);
     }
 }

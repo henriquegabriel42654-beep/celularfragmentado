@@ -69,7 +69,29 @@ public final class SocialServer {
                 case "photo_get" -> sendPhoto(store, player, args.getString("id"));
                 case "photos" -> sendPhotos(store, player);
                 case "photo_delete" -> deletePhoto(store, player, args.getString("id"));
-                case "feed" -> sendFeed(store, player);
+                case "feed" -> {
+                    sendFeed(store, player);
+                    sendStories(store, player);
+                }
+                case "story_get" -> sendStoryItems(store, player, args.getString("uuid"));
+                case "story_create" -> createStory(store, player, args.getString("photo"));
+                case "story_delete" -> {
+                    SocialStore.Story st = store.story(args.getString("id"));
+                    if (st != null && (st.owner.equals(me) || isOp(player))) {
+                        store.deleteStory(st.id);
+                        sendStories(store, player);
+                    }
+                }
+                case "story_view" -> {
+                    SocialStore.Story st = store.story(args.getString("id"));
+                    if (st != null) {
+                        store.markViewed(st, me);
+                    }
+                }
+                case "call_start" -> CallServer.start(player, args.getString("uuid"), args.getBoolean("video"));
+                case "call_accept" -> CallServer.accept(player);
+                case "call_end" -> CallServer.end(player, "Chamada encerrada.");
+                case "vframe" -> CallServer.relayFrame(player, args.getByteArray("d"));
                 case "post_get" -> {
                     Post post = store.post(args.getString("id"));
                     if (post != null) {
@@ -114,6 +136,7 @@ public final class SocialServer {
         UPLOADS.remove(player.getUUID());
         MESSAGES.remove(player.getUUID());
         PHOTO_GETS.remove(player.getUUID());
+        CallServer.end(player, "A pessoa saiu do jogo.");
     }
 
     public static void playerJoined(ServerPlayer player) {
@@ -138,7 +161,7 @@ public final class SocialServer {
         PacketDistributor.sendToPlayer(player, new SocialData(kind, data));
     }
 
-    private static void toast(ServerPlayer player, String message) {
+    static void toast(ServerPlayer player, String message) {
         CompoundTag tag = new CompoundTag();
         tag.putString("msg", message);
         send(player, "toast", tag);
@@ -344,6 +367,88 @@ public final class SocialServer {
         CompoundTag tag = new CompoundTag();
         tag.put("posts", postList(store, store.feed(CelularConfig.POSTS_NO_FEED.get()), player.getStringUUID()));
         send(player, "feed", tag);
+    }
+
+    // ---- Stories ----------------------------------------------------------------------------------
+
+    private static void createStory(SocialStore store, ServerPlayer player, String photoId) {
+        PhotoMeta photo = store.photo(photoId);
+        if (photo == null || !photo.owner.equals(player.getStringUUID())) {
+            toast(player, "Essa foto não é sua.");
+            return;
+        }
+        if (limited(player)) {
+            return;
+        }
+        store.addStory(photoId, player.getStringUUID());
+        toast(player, "Story publicado! Some em 24 horas.");
+        sendStories(store, player);
+    }
+
+    /** Lista as bolinhas do topo do Feed: uma por jogador que tem story ativo. */
+    static void sendStories(SocialStore store, ServerPlayer player) {
+        String me = player.getStringUUID();
+        Map<String, long[]> groups = new java.util.LinkedHashMap<>(); // dono -> {quantidade, mais novo, vistos}
+        for (SocialStore.Story st : store.stories()) {
+            long[] g = groups.computeIfAbsent(st.owner, k -> new long[3]);
+            g[0]++;
+            g[1] = Math.max(g[1], st.time);
+            if (st.owner.equals(me) || st.viewers.contains(me)) {
+                g[2]++;
+            }
+        }
+        List<Map.Entry<String, long[]>> sorted = new ArrayList<>(groups.entrySet());
+        sorted.sort((a, b) -> {
+            boolean sa = a.getValue()[2] >= a.getValue()[0];
+            boolean sb = b.getValue()[2] >= b.getValue()[0];
+            if (sa != sb) {
+                return sa ? 1 : -1;
+            }
+            return Long.compare(b.getValue()[1], a.getValue()[1]);
+        });
+        ListTag list = new ListTag();
+        for (Map.Entry<String, long[]> e : sorted) {
+            CompoundTag t = new CompoundTag();
+            t.putString("uuid", e.getKey());
+            t.putString("name", store.name(e.getKey()));
+            t.putInt("count", (int) e.getValue()[0]);
+            t.putLong("time", e.getValue()[1]);
+            t.putBoolean("seen", e.getValue()[2] >= e.getValue()[0]);
+            list.add(t);
+        }
+        CompoundTag tag = new CompoundTag();
+        tag.put("groups", list);
+        send(player, "stories", tag);
+    }
+
+    private static void sendStoryItems(SocialStore store, ServerPlayer player, String owner) {
+        String me = player.getStringUUID();
+        ListTag list = new ListTag();
+        for (SocialStore.Story st : store.stories()) {
+            if (!st.owner.equals(owner)) {
+                continue;
+            }
+            CompoundTag t = new CompoundTag();
+            t.putString("id", st.id);
+            t.putString("photo", st.photo);
+            t.putLong("time", st.time);
+            t.putInt("views", st.viewers.size());
+            if (owner.equals(me)) {
+                ListTag names = new ListTag();
+                for (String v : st.viewers) {
+                    CompoundTag n = new CompoundTag();
+                    n.putString("name", store.name(v));
+                    names.add(n);
+                }
+                t.put("viewers", names);
+            }
+            list.add(t);
+        }
+        CompoundTag tag = new CompoundTag();
+        tag.putString("uuid", owner);
+        tag.putString("name", store.name(owner));
+        tag.put("items", list);
+        send(player, "story_items", tag);
     }
 
     private static void sendPost(SocialStore store, ServerPlayer player, Post post) {
